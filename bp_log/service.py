@@ -66,6 +66,15 @@ async def stats():
     return get_stats(path=CSV_PATH)
 
 
+@app.get("/history", response_class=HTMLResponse)
+async def history():
+    """Serve the full history page."""
+    html_path = STATIC_DIR / "history.html"
+    if html_path.exists():
+        return HTMLResponse(html_path.read_text())
+    return HTMLResponse("<h1>History not found</h1>")
+
+
 @app.get("/health")
 async def health():
     """Health check endpoint."""

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>BP Log — All Readings</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --text-dim: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --yellow: #d29922;
+    --red: #f85149;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  h1 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--accent);
+  }
+  .subtitle {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    margin-bottom: 24px;
+  }
+  .subtitle a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    width: 100%;
+    max-width: 500px;
+    margin-bottom: 16px;
+  }
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .card-header h2 {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  th {
+    text-align: left;
+    color: var(--text-dim);
+    font-weight: 500;
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  td {
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .bp-val { font-weight: 600; }
+  .bp-good { color: var(--green); }
+  .bp-elevated { color: var(--yellow); }
+  .bp-high { color: var(--red); }
+  .note-cell {
+    color: var(--text-dim);
+    font-style: italic;
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .stats-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stat {
+    flex: 1;
+    text-align: center;
+    padding: 8px;
+    background: var(--bg);
+    border-radius: var(--radius);
+  }
+  .stat-val {
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+  .stat-label {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .date-divider {
+    color: var(--accent);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 12px 4px 6px;
+    border-bottom: 2px solid var(--accent);
+  }
+  .date-divider td {
+    border-bottom: 2px solid var(--border);
+    padding: 12px 4px 6px;
+    color: var(--accent);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<h1>&#x2764;&#xFE0F; BP Log</h1>
+<p class="subtitle"><a href="/">&larr; Back</a> &middot; All Readings</p>
+
+<div class="card" id="statsCard" style="display:none">
+  <div class="card-header">
+    <h2>Summary</h2>
+  </div>
+  <div class="stats-row">
+    <div class="stat">
+      <div class="stat-val" id="statAvg">—</div>
+      <div class="stat-label">Avg BP</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="statPulse">—</div>
+      <div class="stat-label">Avg Pulse</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="statCount">—</div>
+      <div class="stat-label">Readings</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="statRange">—</div>
+      <div class="stat-label">Days</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Time</th><th>BP</th><th>Pulse</th><th>Note</th></tr>
+    </thead>
+    <tbody id="allBody"></tbody>
+  </table>
+</div>
+
+<script>
+function bpClass(sys) {
+  if (sys < 120) return 'bp-good';
+  if (sys < 130) return 'bp-elevated';
+  return 'bp-high';
+}
+
+function formatDate(dateStr) {
+  // 2026-06-18 -> Jun 18
+  const d = new Date(dateStr + 'T12:00:00');
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function dayOfWeek(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00');
+  return d.toLocaleDateString('en-US', { weekday: 'short' });
+}
+
+async function loadAll() {
+  try {
+    const [bpResp, statsResp] = await Promise.all([
+      fetch('/bp?limit=500'),
+      fetch('/bp/stats'),
+    ]);
+    const bp = await bpResp.json();
+    const stats = await statsResp.json();
+
+    // Stats
+    if (stats.count > 0) {
+      document.getElementById('statsCard').style.display = '';
+      document.getElementById('statAvg').textContent =
+        `${stats.avg_systolic}/${stats.avg_diastolic}`;
+      document.getElementById('statPulse').textContent = stats.avg_pulse;
+      document.getElementById('statCount').textContent = stats.count;
+      document.getElementById('statRange').textContent =
+        stats.first_date === stats.last_date ? 1 :
+        Math.ceil((new Date(stats.last_date) - new Date(stats.first_date)) / 86400000) + 1;
+    }
+
+    // Table with date dividers
+    if (bp.readings && bp.readings.length > 0) {
+      const tbody = document.getElementById('allBody');
+      tbody.innerHTML = '';
+      let lastDate = '';
+
+      // readings are newest-first, reverse for chronological
+      const chronological = [...bp.readings].reverse();
+
+      for (const r of chronological) {
+        // Date divider row
+        if (r.date !== lastDate) {
+          lastDate = r.date;
+          const divRow = document.createElement('tr');
+          divRow.innerHTML = `<td colspan="5" class="date-divider">${dayOfWeek(r.date)}, ${formatDate(r.date)}</td>`;
+          tbody.appendChild(divRow);
+        }
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${r.date.slice(5)}</td>
+          <td>${r.time}</td>
+          <td class="bp-val ${bpClass(r.systolic)}">${r.systolic}/${r.diastolic}</td>
+          <td>${r.pulse}</td>
+          <td class="note-cell" title="${r.note || ''}">${r.note || ''}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load readings:', err);
+  }
+}
+
+loadAll();
+</script>
+</body>
+</html>
