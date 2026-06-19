@@ -1,0 +1,14 @@
+[Unit]
+Description=BP Log — Blood Pressure Logging Service
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/bp-log/venv/bin/uvicorn bp_log.service:app --host 0.0.0.0 --port 8080
+WorkingDirectory=%h/github/jsalk/bp-log
+Environment=BP_CSV_PATH=%h/blood_pressure.csv
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

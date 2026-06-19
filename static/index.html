@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>BP Log</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --text-dim: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --yellow: #d29922;
+    --red: #f85149;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  h1 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--accent);
+  }
+  .subtitle {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    margin-bottom: 24px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    width: 100%;
+    max-width: 400px;
+    margin-bottom: 16px;
+  }
+  label {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .bp-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .bp-row input {
+    width: 100%;
+    text-align: center;
+    font-size: 1.8rem;
+    font-weight: 700;
+    padding: 12px 8px;
+  }
+  .bp-sep {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+  input[type="number"] {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: inherit;
+    padding: 12px;
+    font-size: 1.1rem;
+    width: 100%;
+    -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+  }
+  input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.2);
+  }
+  .pulse-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .pulse-row input {
+    max-width: 140px;
+  }
+  .note-row {
+    margin-bottom: 16px;
+  }
+  .note-row input {
+    font-size: 0.95rem;
+  }
+  button {
+    width: 100%;
+    padding: 14px;
+    font-size: 1rem;
+    font-weight: 600;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .btn-primary:hover { opacity: 0.9; }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .result {
+    display: none;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    margin-top: 12px;
+    font-size: 0.9rem;
+    text-align: center;
+  }
+  .result.show { display: block; }
+  .result.success {
+    background: rgba(63, 185, 80, 0.15);
+    border: 1px solid var(--green);
+    color: var(--green);
+  }
+  .result.error {
+    background: rgba(248, 81, 73, 0.15);
+    border: 1px solid var(--red);
+    color: var(--red);
+  }
+  /* Recent readings */
+  .recent-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .recent-header h2 {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .recent-header a {
+    font-size: 0.8rem;
+    color: var(--accent);
+    text-decoration: none;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  th {
+    text-align: left;
+    color: var(--text-dim);
+    font-weight: 500;
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  td {
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .bp-val { font-weight: 600; }
+  .bp-good { color: var(--green); }
+  .bp-elevated { color: var(--yellow); }
+  .bp-high { color: var(--red); }
+  .note-cell {
+    color: var(--text-dim);
+    font-style: italic;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .stats-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stat {
+    flex: 1;
+    text-align: center;
+    padding: 8px;
+    background: var(--bg);
+    border-radius: var(--radius);
+  }
+  .stat-val {
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+  .stat-label {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+</style>
+</head>
+<body>
+
+<h1>&#x2764;&#xFE0F; BP Log</h1>
+<p class="subtitle" id="lastReading">No readings yet</p>
+
+<div class="card">
+  <form id="bpForm" autocomplete="off">
+    <label>Blood Pressure</label>
+    <div class="bp-row">
+      <input type="number" id="systolic" placeholder="120" min="40" max="300"
+             inputmode="numeric" required autocomplete="off">
+      <span class="bp-sep">/</span>
+      <input type="number" id="diastolic" placeholder="80" min="20" max="200"
+             inputmode="numeric" required autocomplete="off">
+    </div>
+
+    <label>Pulse</label>
+    <div class="pulse-row">
+      <input type="number" id="pulse" placeholder="72" min="20" max="250"
+             inputmode="numeric" required autocomplete="off">
+    </div>
+
+    <label>Note (optional)</label>
+    <div class="note-row">
+      <input type="text" id="note" placeholder="after walking, meds, etc."
+             autocomplete="off">
+    </div>
+
+    <button type="submit" class="btn-primary" id="submitBtn">Log Reading</button>
+    <div class="result" id="result"></div>
+  </form>
+</div>
+
+<div class="card" id="statsCard" style="display:none">
+  <div class="recent-header">
+    <h2>Summary</h2>
+  </div>
+  <div class="stats-row">
+    <div class="stat">
+      <div class="stat-val" id="statAvg">—</div>
+      <div class="stat-label">Avg BP</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="statPulse">—</div>
+      <div class="stat-label">Avg Pulse</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="statCount">—</div>
+      <div class="stat-label">Readings</div>
+    </div>
+  </div>
+</div>
+
+<div class="card" id="recentCard" style="display:none">
+  <div class="recent-header">
+    <h2>Recent</h2>
+    <a href="/bp?limit=100" target="_blank">View all</a>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Time</th><th>BP</th><th>Pulse</th></tr>
+    </thead>
+    <tbody id="recentBody"></tbody>
+  </table>
+</div>
+
+<script>
+const form = document.getElementById('bpForm');
+const result = document.getElementById('result');
+const submitBtn = document.getElementById('submitBtn');
+
+function bpClass(sys) {
+  if (sys < 120) return 'bp-good';
+  if (sys < 130) return 'bp-elevated';
+  return 'bp-high';
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Logging...';
+  result.className = 'result';
+  result.textContent = '';
+
+  const data = {
+    systolic: parseInt(document.getElementById('systolic').value),
+    diastolic: parseInt(document.getElementById('diastolic').value),
+    pulse: parseInt(document.getElementById('pulse').value),
+    note: document.getElementById('note').value || null,
+  };
+
+  try {
+    const resp = await fetch('/bp', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(data),
+    });
+    const json = await resp.json();
+    if (resp.ok) {
+      result.className = 'result show success';
+      result.textContent = json.message;
+      // Clear form
+      document.getElementById('systolic').value = '';
+      document.getElementById('diastolic').value = '';
+      document.getElementById('pulse').value = '';
+      document.getElementById('note').value = '';
+      // Refresh recent
+      loadRecent();
+    } else {
+      result.className = 'result show error';
+      result.textContent = json.detail || 'Error logging reading';
+    }
+  } catch (err) {
+    result.className = 'result show error';
+    result.textContent = 'Connection error: ' + err.message;
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Log Reading';
+  }
+});
+
+async function loadRecent() {
+  try {
+    const [bpResp, statsResp] = await Promise.all([
+      fetch('/bp?limit=10'),
+      fetch('/bp/stats'),
+    ]);
+    const bp = await bpResp.json();
+    const stats = await statsResp.json();
+
+    // Update last reading subtitle
+    if (bp.readings && bp.readings.length > 0) {
+      const last = bp.readings[0];
+      document.getElementById('lastReading').textContent =
+        `Last: ${last.systolic}/${last.diastolic} — ${last.date} ${last.time}`;
+    }
+
+    // Stats
+    if (stats.count > 0) {
+      document.getElementById('statsCard').style.display = '';
+      document.getElementById('statAvg').textContent =
+        `${stats.avg_systolic}/${stats.avg_diastolic}`;
+      document.getElementById('statPulse').textContent = stats.avg_pulse;
+      document.getElementById('statCount').textContent = stats.count;
+    }
+
+    // Recent table
+    if (bp.readings && bp.readings.length > 0) {
+      document.getElementById('recentCard').style.display = '';
+      const tbody = document.getElementById('recentBody');
+      tbody.innerHTML = '';
+      for (const r of bp.readings) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${r.date.slice(5)}</td>
+          <td>${r.time}</td>
+          <td class="bp-val ${bpClass(r.systolic)}">${r.systolic}/${r.diastolic}</td>
+          <td>${r.pulse}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load recent:', err);
+  }
+}
+
+loadRecent();
+</script>
+</body>
+</html>
