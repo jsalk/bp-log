@@ -39,7 +39,7 @@
   .subtitle {
     font-size: 0.85rem;
     color: var(--text-dim);
-    margin-bottom: 24px;
+    margin-bottom: 16px;
   }
   .subtitle a {
     color: var(--accent);
@@ -64,6 +64,37 @@
     font-size: 1rem;
     font-weight: 600;
   }
+  /* Filter bar */
+  .filters {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .filter-btn {
+    padding: 6px 14px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--bg);
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  .filter-btn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .filter-btn.active {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  /* Table */
   table {
     width: 100%;
     border-collapse: collapse;
@@ -95,6 +126,14 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .date-divider td {
+    border-bottom: 2px solid var(--border);
+    padding: 12px 4px 6px;
+    color: var(--accent);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  /* Stats */
   .stats-row {
     display: flex;
     gap: 12px;
@@ -117,19 +156,11 @@
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }
-  .date-divider {
-    color: var(--accent);
-    font-size: 0.8rem;
-    font-weight: 600;
-    padding: 12px 4px 6px;
-    border-bottom: 2px solid var(--accent);
-  }
-  .date-divider td {
-    border-bottom: 2px solid var(--border);
-    padding: 12px 4px 6px;
-    color: var(--accent);
-    font-size: 0.8rem;
-    font-weight: 600;
+  .empty {
+    text-align: center;
+    color: var(--text-dim);
+    padding: 32px 0;
+    font-size: 0.9rem;
   }
 </style>
 </head>
@@ -138,9 +169,18 @@
 <h1>&#x2764;&#xFE0F; BP Log</h1>
 <p class="subtitle"><a href="/">&larr; Back</a> &middot; All Readings</p>
 
+<div class="filters">
+  <button class="filter-btn" data-days="7">7d</button>
+  <button class="filter-btn" data-days="14">14d</button>
+  <button class="filter-btn active" data-days="30">30d</button>
+  <button class="filter-btn" data-days="60">60d</button>
+  <button class="filter-btn" data-days="0">All</button>
+</div>
+
 <div class="card" id="statsCard" style="display:none">
   <div class="card-header">
     <h2>Summary</h2>
+    <span id="statsPeriod" style="font-size:0.75rem;color:var(--text-dim)"></span>
   </div>
   <div class="stats-row">
     <div class="stat">
@@ -155,10 +195,6 @@
       <div class="stat-val" id="statCount">—</div>
       <div class="stat-label">Readings</div>
     </div>
-    <div class="stat">
-      <div class="stat-val" id="statRange">—</div>
-      <div class="stat-label">Days</div>
-    </div>
   </div>
 </div>
 
@@ -169,9 +205,12 @@
     </thead>
     <tbody id="allBody"></tbody>
   </table>
+  <div class="empty" id="emptyMsg" style="display:none">No readings in this period</div>
 </div>
 
 <script>
+let currentDays = 30;
+
 function bpClass(sys) {
   if (sys < 120) return 'bp-good';
   if (sys < 130) return 'bp-elevated';
@@ -179,7 +218,6 @@ function bpClass(sys) {
 }
 
 function formatDate(dateStr) {
-  // 2026-06-18 -> Jun 18
   const d = new Date(dateStr + 'T12:00:00');
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
@@ -189,11 +227,22 @@ function dayOfWeek(dateStr) {
   return d.toLocaleDateString('en-US', { weekday: 'short' });
 }
 
-async function loadAll() {
+function fullDate(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00');
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+async function loadData(days) {
+  const tbody = document.getElementById('allBody');
+  const emptyMsg = document.getElementById('emptyMsg');
+  tbody.innerHTML = '';
+  emptyMsg.style.display = 'none';
+
   try {
+    const qs = days > 0 ? `?limit=500&days=${days}` : '?limit=500';
     const [bpResp, statsResp] = await Promise.all([
-      fetch('/bp?limit=500'),
-      fetch('/bp/stats'),
+      fetch('/bp' + qs),
+      fetch('/bp/stats' + (days > 0 ? `?days=${days}` : '')),
     ]);
     const bp = await bpResp.json();
     const stats = await statsResp.json();
@@ -205,29 +254,23 @@ async function loadAll() {
         `${stats.avg_systolic}/${stats.avg_diastolic}`;
       document.getElementById('statPulse').textContent = stats.avg_pulse;
       document.getElementById('statCount').textContent = stats.count;
-      document.getElementById('statRange').textContent =
-        stats.first_date === stats.last_date ? 1 :
-        Math.ceil((new Date(stats.last_date) - new Date(stats.first_date)) / 86400000) + 1;
+      document.getElementById('statsPeriod').textContent =
+        days > 0 ? `Last ${days} days` : 'All time';
+    } else {
+      document.getElementById('statsCard').style.display = 'none';
     }
 
-    // Table with date dividers
+    // Table
     if (bp.readings && bp.readings.length > 0) {
-      const tbody = document.getElementById('allBody');
-      tbody.innerHTML = '';
       let lastDate = '';
-
-      // readings are newest-first, reverse for chronological
-      const chronological = [...bp.readings].reverse();
-
-      for (const r of chronological) {
-        // Date divider row
+      // Already newest-first from API — show newest day at top
+      for (const r of bp.readings) {
         if (r.date !== lastDate) {
           lastDate = r.date;
           const divRow = document.createElement('tr');
-          divRow.innerHTML = `<td colspan="5" class="date-divider">${dayOfWeek(r.date)}, ${formatDate(r.date)}</td>`;
+          divRow.innerHTML = `<td colspan="5" class="date-divider">${fullDate(r.date)}</td>`;
           tbody.appendChild(divRow);
         }
-
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${r.date.slice(5)}</td>
@@ -238,13 +281,26 @@ async function loadAll() {
         `;
         tbody.appendChild(tr);
       }
+    } else {
+      emptyMsg.style.display = '';
     }
   } catch (err) {
     console.error('Failed to load readings:', err);
   }
 }
 
-loadAll();
+// Filter buttons
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentDays = parseInt(btn.dataset.days);
+    loadData(currentDays);
+  });
+});
+
+// Initial load
+loadData(currentDays);
 </script>
 </body>
 </html>

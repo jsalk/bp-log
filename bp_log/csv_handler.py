@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import csv
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
@@ -52,14 +52,27 @@ def read_readings(
     path: Path = DEFAULT_CSV,
     limit: Optional[int] = None,
     offset: int = 0,
+    days: Optional[int] = None,
 ) -> list[dict]:
-    """Read readings from CSV. Returns list of dicts, newest first."""
+    """Read readings from CSV. Returns list of dicts, newest first.
+
+    Args:
+        days: If set, only return readings from the last N days.
+    """
     ensure_csv(path)
     rows = []
+
+    # Compute cutoff date if days filter is set
+    cutoff = None
+    if days is not None:
+        cutoff = (datetime.now(TZ) - timedelta(days=days)).strftime("%Y-%m-%d")
+
     with open(path, "r", newline="") as f:
         reader = csv.DictReader(f)
         for row in reader:
             if not row.get("Date"):
+                continue
+            if cutoff and row["Date"] < cutoff:
                 continue
             rows.append({
                 "date": row["Date"],
@@ -81,9 +94,9 @@ def read_readings(
     return rows
 
 
-def get_stats(path: Path = DEFAULT_CSV) -> dict:
+def get_stats(path: Path = DEFAULT_CSV, days: Optional[int] = None) -> dict:
     """Compute summary statistics from the CSV."""
-    rows = read_readings(path)
+    rows = read_readings(path, days=days)
     if not rows:
         return {"count": 0}
 

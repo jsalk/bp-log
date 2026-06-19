@@ -54,16 +54,19 @@ async def log_reading(data: BPInput):
 async def list_readings(
     limit: int = Query(default=20, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
+    days: Optional[int] = Query(default=None, ge=1, le=365),
 ):
-    """List recent readings (newest first)."""
-    rows = read_readings(path=CSV_PATH, limit=limit, offset=offset)
+    """List recent readings (newest first). Optionally filter by last N days."""
+    rows = read_readings(path=CSV_PATH, limit=limit, offset=offset, days=days)
     return {"count": len(rows), "readings": rows}
 
 
 @app.get("/bp/stats")
-async def stats():
-    """Summary statistics across all readings."""
-    return get_stats(path=CSV_PATH)
+async def stats(
+    days: Optional[int] = Query(default=None, ge=1, le=365),
+):
+    """Summary statistics across readings. Optionally filter by last N days."""
+    return get_stats(path=CSV_PATH, days=days)
 
 
 @app.get("/history", response_class=HTMLResponse)
